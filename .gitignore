@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+
+# Never commit personal data to this public repo
+*.vcf
+data.json
+people-keeper-backup*.json

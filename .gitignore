@@ -4,4 +4,5 @@ node_modules/
 # Never commit personal data to this public repo
 *.vcf
 data.json
+oh-right-backup*.json
 people-keeper-backup*.json

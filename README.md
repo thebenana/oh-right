@@ -1,4 +1,4 @@
-# People Keeper
+# Oh Right!
 
 Jot a messy line about someone. It files itself under the right person, sorts it (plan, like, dislike, gift, gift idea, fact), and brings it back when there's something to ask about.
 
@@ -10,15 +10,15 @@ It uses plain rules, with no AI, no subscription and no outside libraries. It wo
 
 | Repo | Visibility | Holds |
 |---|---|---|
-| `people-keeper` | Public | The app only |
-| `people-keeper-data` | **Private** | `data.json`, your people and notes |
+| `oh-right` | Public | The app only |
+| `oh-right-data` | **Private** | `data.json`, your people and notes |
 
 The app checks that the data repo is private each time it syncs, and refuses if it isn't.
 
 ## Set up
 
 ### 1. Turn on the app's web address
-In this repo: **Settings > Pages**. Under **Branch** choose `main` and `/ (root)`, then **Save**. After a minute or two the app is at `https://YOURNAME.github.io/people-keeper/`.
+In this repo: **Settings > Pages**. Under **Branch** choose `main` and `/ (root)`, then **Save**. After a minute or two the app is at `https://YOURNAME.github.io/oh-right/`.
 
 ### 2. Put it on your iPhone
 Open that address in Safari, tap **Share**, then **Add to Home Screen**. From then on, open it from the icon. **Do the steps below inside the Home Screen app**, because it keeps its data separate from Safari. Needs iOS 16.4 or later.
@@ -26,9 +26,9 @@ Open that address in Safari, tap **Share**, then **Add to Home Screen**. From th
 ### 3. Make an access key
 1. On GitHub, open **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
 2. Set an expiration date. You'll need a new key when it runs out.
-3. Under **Repository access**, choose **Only select repositories** and pick only `people-keeper-data`.
+3. Under **Repository access**, choose **Only select repositories** and pick only `oh-right-data`.
 4. Under **Permissions**, set **Contents** to **Read and write**.
-5. Copy the key. In the app, open **Settings**, enter `YOURNAME/people-keeper-data` and the key, then tap **Connect**.
+5. Copy the key. In the app, open **Settings**, enter `YOURNAME/oh-right-data` and the key, then tap **Connect**.
 
 ### 4. Import contacts
 In Contacts, tap **Lists**, press and hold a list, tap **Export**, and save it to Files. In the app, open **Settings > Choose contacts file**. Only names, nicknames, birthdays and work are kept.

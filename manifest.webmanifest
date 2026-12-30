@@ -1,5 +1,5 @@
 {
-  "name": "People Keeper", "short_name": "People", "start_url": "./", "scope": "./", "display": "standalone",
+  "name": "Oh Right!", "short_name": "Oh Right!", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#eef3f0", "theme_color": "#eef3f0",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

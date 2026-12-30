@@ -261,7 +261,7 @@ function homeScreen() {
   const bdays = store.people().filter((p) => p.birthday).map((p) => ({ p, ...nextBirthday(p.birthday) })).filter((b) => b.days <= 30).sort((a, b) => a.days - b.days);
   const recent = store.notes().filter((n) => !loose.includes(n)), shown = recent.slice(0, showAllNotes ? 300 : 8);
   return [
-    h('h1', null, 'People Keeper'), jotBox(),
+    h('h1', null, 'Oh Right!'), jotBox(),
     loose.length > 0 && [h('h2', null, 'Needs a person'), h('div.list', null, loose.map(noteCard))],
     due.length > 0 && [h('h2', null, 'Ask about'), h('div.list.ask', null, due.map((x) => askRow(x)))],
     bdays.length > 0 && [h('h2', null, 'Birthdays'), h('div.list', null, bdays.map((b) => h('button', { onclick: () => go(`#/person/${b.p.id}`) }, face(b.p), h('span.grow', null, b.p.name, b.turning ? h('span.soft', null, ` turns ${b.turning}`) : ''), h('span.soft', null, niceDate(b.date)))))],
@@ -421,7 +421,7 @@ function syncPanel() {
   const line = h(`p${s.state === 'error' ? '.error' : '.soft'}`, { role: 'status' }, { off: 'Notes are only on this device until you connect.', idle: 'Connected.', busy: 'Syncing', ok: 'Up to date.', error: s.message }[s.state]);
   if (cfg) return [h('p', null, cfg.repo), line, h('div.stack', null, h('button.btn', { disabled: s.state === 'busy', onclick: () => cloud.sync() }, 'Sync now'), h('button.btn.quiet', { onclick: () => { form.repo = cfg.repo; cloud.disconnect(); } }, 'Disconnect this device'))];
   return [line,
-    h('label.field', null, h('span', null, 'Private repo'), h('input.input', { value: form.repo, placeholder: 'yourname/people-keeper-data', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', autocomplete: 'off', oninput: (e) => { form.repo = e.target.value; } })),
+    h('label.field', null, h('span', null, 'Private repo'), h('input.input', { value: form.repo, placeholder: 'yourname/oh-right-data', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', autocomplete: 'off', oninput: (e) => { form.repo = e.target.value; } })),
     h('label.field', null, h('span', null, 'Access key'), h('input.input', { type: 'password', value: form.token, placeholder: 'github_pat_…', autocomplete: 'off', oninput: (e) => { form.token = e.target.value; } })),
     h('div.stack', null, h('button.btn', { disabled: s.state === 'busy', onclick: async () => { document.activeElement?.blur(); if (await cloud.connect(form.repo, form.token)) { form.token = ''; toast('Connected and synced'); } render(); } }, 'Connect'))];
 }
@@ -436,11 +436,11 @@ function settingsScreen() {
     h('p.soft', null, 'A copy of everything, for moving to another device without GitHub. Restoring adds to what is here.'),
     h('div.stack', null,
       h('button.btn.quiet', { onclick: saveBackup }, 'Save a backup'),
-      h('button.btn.quiet', { onclick: () => chooseFile('.json,application/json', (t) => { let d; try { d = JSON.parse(t); } catch { /* below */ } if (!store.isValid(d)) { toast("That isn't a People Keeper backup."); return; } try { store.mergeIn(d); cloud.syncSoon(); toast('Backup restored'); } catch { toast("Couldn't restore. This device is out of storage for the app."); } }) }, 'Restore a backup')),
+      h('button.btn.quiet', { onclick: () => chooseFile('.json,application/json', (t) => { let d; try { d = JSON.parse(t); } catch { /* below */ } if (!store.isValid(d)) { toast("That isn't an Oh Right! backup."); return; } try { store.mergeIn(d); cloud.syncSoon(); toast('Backup restored'); } catch { toast("Couldn't restore. This device is out of storage for the app."); } }) }, 'Restore a backup')),
   ];
 }
 async function saveBackup() {
-  const file = new File([store.serialize(store.getState())], `people-keeper-backup-${todayISO()}.json`, { type: 'application/json' });
+  const file = new File([store.serialize(store.getState())], `oh-right-backup-${todayISO()}.json`, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const url = URL.createObjectURL(file);
   h('a', { href: url, download: file.name }).click();

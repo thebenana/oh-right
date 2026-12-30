@@ -51,7 +51,7 @@ async function pull(cfg) {
   let data;
   try { data = JSON.parse(decode(file.content)); } catch { /* handled below */ }
   // Never overwrite a file we can't read.
-  if (!store.isValid(data)) throw new SyncError(`${FILE} in ${cfg.repo} isn't People Keeper data, so nothing was changed.`);
+  if (!store.isValid(data)) throw new SyncError(`${FILE} in ${cfg.repo} isn't Oh Right! data, so nothing was changed.`);
   return { data, sha };
 }
 
@@ -92,7 +92,7 @@ export const syncSoon = () => { if (running) { again = true; return; } clearTime
 
 export async function connect(repo, token) {
   repo = repo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/(\.git)?\/*$/i, '');
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { set('error', 'Write the repo as owner/name, such as yourname/people-keeper-data.'); return false; }
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { set('error', 'Write the repo as owner/name, such as yourname/oh-right-data.'); return false; }
   const cfg = { repo, token: token.trim() };
   set('busy');
   try { await checkRepo(cfg); await pull(cfg); } catch (e) { set('error', e.message); return false; }

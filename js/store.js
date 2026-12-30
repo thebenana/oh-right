@@ -1,4 +1,5 @@
 // Everything lives in localStorage on this device. Writes are immediate, so closing the app never loses a note.
+// The key names predate the app's current name. Changing them would hide notes already saved.
 const DATA = 'people-keeper:data', SETTINGS = 'people-keeper:sync';
 const EMPTY = () => ({ version: 1, people: {}, notes: {} });
 

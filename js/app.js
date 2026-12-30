@@ -3,6 +3,7 @@ import * as cloud from './sync.js';
 import * as notify from './notify.js';
 import { parseNote, buildIndex, shortText, dueFor, KINDS } from './parse.js';
 import { toISO, fromISO, addDays, nextBirthday } from './dates.js';
+import { followKeyboard } from './keyboard.js';
 import { parseVCards, matchContacts } from './vcard.js';
 
 // ---------- small helpers ----------
@@ -472,13 +473,13 @@ const go = (hash) => { if (location.hash === hash) render(); else location.hash 
 let lastRoute = null;
 function render() {
   const route = location.hash || '#/';
-  const y = route === lastRoute ? scrollY : 0;
+  const y = route === lastRoute ? $('#page').scrollTop : 0;
   const id = /^#\/person\/(.+)$/.exec(route)?.[1];
   const view = id ? personScreen(id) : route === '#/people' ? peopleScreen() : route === '#/settings' ? settingsScreen() : homeScreen();
   $('#view').replaceChildren(...view.flat(9).filter(Boolean));
   const tab = id || route === '#/people' ? '#/people' : route === '#/settings' ? route : '#/';
   $('#tabs').replaceChildren(...[['#/', 'Jot'], ['#/people', 'People'], ['#/settings', 'Settings']].map(([k, v]) => h('button', { 'aria-current': k === tab && 'page', onclick: () => go(k) }, v)));
-  scrollTo(0, y);
+  $('#page').scrollTop = y;
   lastRoute = route;
 }
 // Redrawing would close the keyboard, so wait until typing stops.
@@ -493,6 +494,7 @@ cloud.onStatus(() => { redraw('#sync', syncPanel); redraw('#notify', notifyPanel
 notify.onStatus(() => redraw('#notify', notifyPanel));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); // new day, new due dates
 
+followKeyboard();
 render();
 cloud.sync();
 navigator.storage?.persist?.();

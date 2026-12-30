@@ -9,6 +9,9 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+html, body { height: 100%; overflow: hidden; overscroll-behavior-y: none; }
+/* The page scrolls here, not in the window. js/keyboard.js sets --app-h and --keyboard while the keyboard is up. */
+#page { height: var(--app-h, 100dvh); overflow-y: auto; overscroll-behavior-y: contain; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 1.0625rem/1.4 system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
 main { max-width: 38rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 1rem) 1rem calc(env(safe-area-inset-bottom) + 6.5rem); }
 h1, h2 { font-family: var(--round); margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
@@ -63,7 +66,7 @@ input[type=checkbox] { width: 1.5rem; height: 1.5rem; accent-color: var(--pine);
 #tabs button { flex: 1; max-width: 12rem; min-height: 3rem; text-align: center; font: 650 1rem var(--round); color: var(--soft); border-radius: .875rem; }
 #tabs [aria-current] { color: var(--ink); background: var(--pine-wash); }
 
-dialog { border: 0; padding: 0; color: var(--ink); background: var(--bg); width: 100%; max-width: 38rem; max-height: 88dvh; margin: auto auto 0; border-radius: 1.375rem 1.375rem 0 0; overscroll-behavior: contain; }
+dialog { border: 0; padding: 0; color: var(--ink); background: var(--bg); width: 100%; max-width: 38rem; max-height: min(88dvh, var(--app-h, 100dvh) - .5rem); bottom: var(--keyboard, 0px); margin: auto auto 0; border-radius: 1.375rem 1.375rem 0 0; overscroll-behavior: contain; }
 dialog::backdrop { background: #07120e80; }
 .sheet { padding: 0 1rem calc(env(safe-area-inset-bottom) + 1.25rem); } .sheet header { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .875rem 0 .5rem; } .sheet header h2 { margin: 0; font-size: 1.25rem; }
 .stack { display: grid; gap: .5rem; margin-top: 1rem; }

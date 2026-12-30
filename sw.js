@@ -1,5 +1,5 @@
 // Keeps the app working offline. Change VERSION whenever a file below changes.
-const VERSION = 'oh-right-4';
+const VERSION = 'oh-right-5';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/keyboard.js', 'js/store.js', 'js/valid.js', 'js/sync.js', 'js/notify.js', 'js/parse.js', 'js/dates.js', 'js/todos.js', 'js/vcard.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

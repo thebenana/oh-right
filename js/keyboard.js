@@ -19,6 +19,7 @@ export function followKeyboard() {
   const fit = () => {
     if (!vv || vv.scale > 1.01) return; // pinch zoom moves the view on purpose
     const covered = root.clientHeight - vv.height, now = !!field() && covered > 80;
+    root.toggleAttribute('data-keyboard', now);
     if (now) {
       root.style.setProperty('--app-h', `${vv.height}px`);
       root.style.setProperty('--keyboard', `${covered}px`);
@@ -26,12 +27,13 @@ export function followKeyboard() {
       root.style.removeProperty('--app-h');
       root.style.removeProperty('--keyboard');
     }
-    if ((now || open) && (scrollY || vv.offsetTop)) scrollTo(0, 0);
+    if (scrollY || ((now || open) && vv.offsetTop)) scrollTo(0, 0);
     if (now && !open) reveal(field());
     open = now;
   };
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
+  addEventListener('scroll', fit); // only the window's own scrolling, which should never happen
   // Moving between fields while the keyboard stays up.
   addEventListener('focusin', () => requestAnimationFrame(() => { fit(); if (open && field()) reveal(field()); }));
   addEventListener('focusout', () => setTimeout(fit, 100));

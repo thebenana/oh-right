@@ -4,12 +4,13 @@ import { isValid } from './valid.js';
 export { isValid };
 
 const DATA = 'people-keeper:data', SETTINGS = 'people-keeper:sync';
-const EMPTY = () => ({ version: 1, people: {}, notes: {} });
+const TABLES = ['people', 'notes', 'todos'];
+const EMPTY = () => ({ version: 1, people: {}, notes: {}, todos: {} });
 
 export function readJSON(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
-let state = readJSON(DATA) || EMPTY();
+let state = { ...EMPTY(), ...readJSON(DATA) }; // data saved before todos existed has no todos
 let revision = 0;
 const listeners = new Set();
 
@@ -25,11 +26,12 @@ function commit(next, source) {
   for (const fn of listeners) fn(source);
 }
 
-/** Saves changed records in one go: put({people: [..], notes: [..]}) */
-export function put({ people = [], notes = [] }) {
-  const next = { ...state, people: { ...state.people }, notes: { ...state.notes } };
-  for (const [table, rows] of [['people', people], ['notes', notes]]) {
-    for (const r of rows) next[table][r.id] = { ...r, updatedAt: Math.max(Date.now(), (next[table][r.id]?.updatedAt || 0) + 1) };
+/** Saves changed records in one go: put({people: [..], notes: [..], todos: [..]}) */
+export function put(change) {
+  const next = { ...state };
+  for (const table of TABLES) {
+    next[table] = { ...state[table] };
+    for (const r of change[table] || []) next[table][r.id] = { ...r, updatedAt: Math.max(Date.now(), (next[table][r.id]?.updatedAt || 0) + 1) };
   }
   commit(next, 'local');
 }
@@ -38,15 +40,18 @@ export const remove = (table, ids) => put({ [table]: ids.map((id) => ({ id, dele
 
 export const people = () => Object.values(state.people).filter((p) => !p.deleted).sort((a, b) => a.name.localeCompare(b.name));
 export const notes = () => Object.values(state.notes).filter((n) => !n.deleted).sort((a, b) => b.createdAt - a.createdAt);
+export const todos = () => Object.values(state.todos).filter((t) => !t.deleted).sort((a, b) => a.createdAt - b.createdAt);
 export const person = (id) => { const p = state.people[id]; return p && !p.deleted ? p : null; };
 export const note = (id) => { const n = state.notes[id]; return n && !n.deleted ? n : null; };
+export const todo = (id) => { const t = state.todos[id]; return t && !t.deleted ? t : null; };
 
 /** Combines two copies record by record. The newer edit wins. */
 export function merge(a, b) {
   const out = EMPTY();
-  for (const table of ['people', 'notes']) {
-    for (const id of new Set([...Object.keys(a[table]), ...Object.keys(b[table])])) {
-      const x = a[table][id], y = b[table][id];
+  for (const table of TABLES) {
+    const at = a[table] || {}, bt = b[table] || {};
+    for (const id of new Set([...Object.keys(at), ...Object.keys(bt)])) {
+      const x = at[id], y = bt[id];
       if (!x || !y) { out[table][id] = x || y; continue; }
       const dx = x.updatedAt || 0, dy = y.updatedAt || 0;
       out[table][id] = dx !== dy ? (dx > dy ? x : y) : (JSON.stringify(x) >= JSON.stringify(y) ? x : y);
@@ -56,8 +61,8 @@ export function merge(a, b) {
 }
 /** Same text whatever order records were added in, so unchanged data is never re-uploaded. */
 export function serialize(d) {
-  const sorted = (t) => Object.fromEntries(Object.keys(t).sort().map((k) => [k, t[k]]));
-  return JSON.stringify({ version: 1, people: sorted(d.people), notes: sorted(d.notes) }, null, 1);
+  const sorted = (t = {}) => Object.fromEntries(Object.keys(t).sort().map((k) => [k, t[k]]));
+  return JSON.stringify({ version: 1, people: sorted(d.people), notes: sorted(d.notes), todos: sorted(d.todos) }, null, 1);
 }
 export function mergeIn(other) {
   const next = merge(state, other);

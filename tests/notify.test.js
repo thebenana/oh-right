@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 'node:crypto';
-import { dueItems, compose } from '../notify/due.js';
+import { dueItems, dueTodos, compose } from '../notify/due.js';
 import { encrypt, vapidHeader } from '../notify/webpush.js';
 import { main } from '../notify/send.js';
 
@@ -104,4 +104,33 @@ test('the test button sends without touching what was sent', async () => {
   await run({ test: true });
   assert.match(w.got[0].notification.body, /working/);
   assert.equal(w.files['sent.json'], undefined);
+});
+
+const todo = (id, days, more) => ({ id, text: `Do ${id}`, days, doneOn: null, createdAt: 1, ...more });
+const todos = () => ({ // 2026-05-02 is a Saturday
+  stretch: todo('stretch', [0, 1, 2, 3, 4, 5, 6]), meds: todo('meds', [6], { createdAt: 2 }), work: todo('work', [1, 2, 3, 4, 5]),
+  done: todo('done', [6], { doneOn: '2026-05-02' }), old: todo('old', [6], { doneOn: '2026-04-25', createdAt: 3 }), gone: { id: 'gone', deleted: true } });
+test('todos count on their days unless checked off that day', () => {
+  assert.deepEqual(dueTodos({ todos: todos() }, '2026-05-02').map((x) => x.todo), ['Do stretch', 'Do meds', 'Do old']);
+  assert.deepEqual(dueTodos({ todos: todos() }, '2026-05-04').map((x) => x.todo), ['Do stretch', 'Do work']);
+  assert.deepEqual(dueTodos({}, '2026-05-02'), []);
+});
+test('wording with todos', () => {
+  const t = dueTodos({ todos: todos() }, '2026-05-02'), f = dueItems(data(), '2026-05-02');
+  assert.deepEqual(compose(t), { title: 'To do today', body: 'Do stretch\nDo meds\nDo old' });
+  assert.deepEqual(compose([...t, ...f]), { title: '3 to do, 2 to ask about', body: 'To do: Do stretch, Do meds, Do old\nAsk Sarah Test: Going to Portugal\nAsk Mike: Job interview' });
+});
+test('one notification a day covers both, and the next day sends todos again', async () => {
+  const w = world({ 'data.json': { ...data(), todos: todos() } });
+  const lines = await run();
+  await run(); // the backup run
+  assert.equal(w.got.length, 1);
+  assert.match(w.got[0].notification.body, /Do meds[^]*Portugal/);
+  assert.doesNotMatch(lines.join(), /meds/);
+  await run({ now: new Date(2026, 4, 4, 9) });
+  assert.equal(w.got.length, 2);
+  assert.match(w.got[1].notification.body, /Do stretch, Do work/);
+  assert.doesNotMatch(w.got[1].notification.body, /meds|Portugal/); // already sent, not repeated
+  await run({ now: new Date(2026, 4, 5, 9) });
+  assert.deepEqual(w.got[2].notification, { title: 'To do today', body: 'Do stretch\nDo work', navigate: 'https://me.example/app/' });
 });

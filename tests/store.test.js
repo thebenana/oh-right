@@ -59,3 +59,17 @@ test('an unreadable file is never overwritten', async () => {
   assert.equal(getStatus().state, 'error');
   assert.equal(gh.puts, puts);
 });
+test('todos sync, and data saved before they existed still works', async () => {
+  const old = { version: 1, people: {}, notes: {} };
+  assert.ok(store.isValid(old));
+  assert.ok(!store.isValid({ ...old, todos: { t: { id: 't', text: 'no days' } } }));
+  gh.file = { sha: 'old', content: Buffer.from(JSON.stringify(old)).toString('base64') };
+  store.put({ todos: [{ id: 't', text: 'Stretch', days: [1], doneOn: null, createdAt: 1 }] });
+  await sync();
+  assert.equal(getStatus().state, 'ok');
+  assert.equal(remote().todos.t.text, 'Stretch');
+  store.mergeIn(old);
+  assert.equal(store.todo('t').text, 'Stretch');
+  store.remove('todos', ['t']);
+  assert.deepEqual(store.todos(), []);
+});

@@ -1,8 +1,8 @@
-// Run by the daily job in the private data repo. Never prints names or notes.
+// Run by the daily job in the private data repo. Never prints names, notes or todos.
 import { pathToFileURL } from 'node:url';
 import { isValid } from '../js/valid.js';
 import { toISO } from '../js/dates.js';
-import { dueItems, compose } from './due.js';
+import { dueItems, dueTodos, compose } from './due.js';
 import { send } from './webpush.js';
 
 const API = 'https://api.github.com';
@@ -43,7 +43,8 @@ export async function main({ repo, token, test = false, now = new Date(), log = 
     if (!data) { log('No notes yet.'); return; }
     if (!isValid(data)) throw new Error("data.json isn't Oh Right! data");
     const sent = new Set((await read('sent.json'))?.keys);
-    open = dueItems(data, toISO(now));
+    const today = toISO(now);
+    open = [...dueTodos(data, today), ...dueItems(data, today)];
     fresh = open.filter((x) => !sent.has(x.key));
     log(`${open.length} due, ${fresh.length} new.`);
     if (!fresh.length) return;
@@ -64,7 +65,7 @@ export async function main({ repo, token, test = false, now = new Date(), log = 
   }
   log(`Sent to ${delivered} of ${devices.length} devices.`);
   if (delivered && !test) {
-    // Follow-ups that are finished or moved drop out, so this file stays small.
+    // Finished or moved follow-ups and earlier days' todos drop out, so this file stays small.
     await edit('sent.json', 'Remember sent notifications', () => ({ version: 1, keys: open.map((x) => x.key) }));
   }
   if (gone.length) {

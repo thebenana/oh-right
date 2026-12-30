@@ -11,7 +11,7 @@ It uses plain rules, with no AI, no subscription and no outside libraries. It wo
 | Repo | Visibility | Holds |
 |---|---|---|
 | `oh-right` | Public | The app only |
-| `oh-right-data` | **Private** | `data.json`, your people and notes |
+| `oh-right-data` | **Private** | `data.json`, your people, notes and reminders |
 
 The app checks that the data repo is private each time it syncs, and refuses if it isn't.
 
@@ -34,7 +34,7 @@ Open that address in Safari, tap **Share**, then **Add to Home Screen**. From th
 In Contacts, tap **Lists**, press and hold a list, tap **Export**, and save it to Files. In the app, open **Settings > Choose contacts file**. Only names, nicknames, birthdays and work are kept.
 
 ### 5. Turn on notifications (optional)
-You get one notification on mornings when a follow-up comes due, around 9 AM. It's free: a small daily job in your private repo sends it.
+You get one notification a day, around 9 AM, with follow-ups that just came due and your reminders for that day. Days with neither stay quiet. It's free: a small daily job in your private repo sends it.
 1. Open the app **from its Home Screen icon**, go to **Settings > Notifications**, tap **Turn on notifications**, then **Allow**.
 2. Tap **Add the daily job on GitHub**. The file is already filled in, so just tap **Commit changes**. If GitHub opens an empty file, use **Copy the job file instead**, name the file `.github/workflows/notify.yml`, and paste.
 3. To send yourself a test, open the private repo on GitHub, then **Actions > Follow-up notifications > Run workflow**.
@@ -48,14 +48,17 @@ To change the time, edit the two `cron` lines in that file. `47 8` means 8:47.
 - For "Mom", edit the person and add it under **What you call them**.
 - Dates like `5/12` are read month first.
 
+## Personal reminders
+Add things like stretching or taking meds under **Reminders**, and pick the days for each. They show on the first screen on those days, and come in the daily notification if it's on. Anything checked off before the notification goes out is left off it.
+
 ## Good to know
 - The access key is stored on your device. Anyone with your unlocked phone could read your notes. If you lose the phone, delete the key on GitHub.
 - Other sites you publish at `YOURNAME.github.io` share browser storage with this one, so only publish pages you trust there.
 - Deleted notes stay in the private repo's history.
 - If the same note is edited on two devices before they sync, the newer edit wins.
 
-- Notifications can show names and notes on your lock screen. To hide them, open iPhone **Settings > Notifications > Oh Right! > Show Previews**.
-- The daily job can run late, and only knows about notes that have synced.
+- Notifications can show names, notes and reminders on your lock screen. To hide them, open iPhone **Settings > Notifications > Oh Right! > Show Previews**.
+- The daily job can run late, and only knows about notes and reminders that have synced.
 - If notifications stop, open the app. It repairs the connection by itself. GitHub emails you when the job fails.
 - `push.json` and `sent.json` in the private repo belong to notifications. `push.json` holds a key, so keep it private.
 
@@ -64,4 +67,4 @@ To change the time, edit the two `cron` lines in that file. `47 8` means 8:47.
 npm start   # http://localhost:8080
 npm test    # needs Node 20 or later
 ```
-`js/parse.js` holds the sorting rules and `js/dates.js` reads dates. `notify/` is what the daily job runs, straight from `main`. Change `VERSION` in `sw.js` whenever you change a file, or phones will keep the old copy.
+`js/parse.js` holds the sorting rules and `js/dates.js` reads dates. `js/todos.js` holds the reminder days. `notify/` is what the daily job runs, straight from `main`. Change `VERSION` in `sw.js` whenever you change a file, or phones will keep the old copy.

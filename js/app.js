@@ -3,6 +3,7 @@ import * as cloud from './sync.js';
 import * as notify from './notify.js';
 import { parseNote, buildIndex, shortText, dueFor, KINDS } from './parse.js';
 import { toISO, fromISO, addDays, nextBirthday } from './dates.js';
+import { DAYS, EVERY_DAY, WEEKDAYS, isOnDay, daysText } from './todos.js';
 import { parseVCards, matchContacts } from './vcard.js';
 
 // ---------- small helpers ----------
@@ -253,9 +254,76 @@ function openNote(id) {
   });
 }
 
+// ---------- personal reminders ----------
+function dayPicker(days, change) {
+  const box = h('div');
+  const draw = () => box.replaceChildren(
+    h('div.days', { role: 'group', 'aria-label': 'Days' }, DAYS.map((name, d) => h('button', { 'aria-label': name, 'aria-pressed': String(days.includes(d)), onclick: () => set(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort()) }, name[0]))),
+    h('div.presets', null, h('span.soft.small.grow', { role: 'status' }, days.length ? daysText(days) : 'Which days?'),
+      [['Every day', EVERY_DAY], ['Weekdays', WEEKDAYS], ['Clear', []]].map(([label, all]) => all.join() !== days.join() && h('button.link.small', { onclick: () => set([...all]) }, label)).filter(Boolean)));
+  const set = (next) => { days = next; change(days); draw(); };
+  draw();
+  return box;
+}
+const freshTodo = () => ({ text: '', days: [] });
+let todoDraft = freshTodo();
+function todoBox() {
+  const button = h('button.btn', { onclick: add }, 'Add');
+  const check = () => { button.disabled = !todoDraft.text.trim() || !todoDraft.days.length; };
+  function add() {
+    const text = todoDraft.text.trim(), days = todoDraft.days;
+    if (!text || !days.length) return;
+    if (!save({ todos: [{ id: store.newId(), text, days, doneOn: null, createdAt: Date.now() }] })) return;
+    todoDraft = freshTodo();
+    render();
+    toast(`Added. ${daysText(days)}.`);
+  }
+  const input = h('input.input', {
+    value: todoDraft.text, placeholder: 'Stretch', 'aria-label': 'New reminder', maxlength: 80, autocapitalize: 'sentences', autocomplete: 'off', enterkeyhint: 'done',
+    oninput: (e) => { todoDraft.text = e.target.value; check(); },
+    onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } },
+  });
+  check();
+  return h('div.jot', null, input, dayPicker(todoDraft.days, (days) => { todoDraft.days = days; check(); }), button);
+}
+const todayTodos = () => store.todos().filter((t) => isOnDay(t, todayISO()));
+function todoRow(t, { check = true, days = true } = {}) {
+  const today = todayISO();
+  return h('div.row.todo', null,
+    check && h('label.tick', null, h('input', { type: 'checkbox', checked: t.doneOn === today, 'aria-label': `Done: ${t.text}`, onchange: (e) => { const now = store.todo(t.id); if (now) save({ todos: [{ ...now, doneOn: e.target.checked ? todayISO() : null }] }); } })),
+    h('button.grow', { onclick: () => openTodo(t.id), 'aria-label': `Edit ${t.text}` }, h('span.what', null, t.text), days && h('br'), days && h('span.soft.small', null, daysText(t.days))));
+}
+function openTodo(id) {
+  const t = store.todo(id);
+  if (!t) return;
+  let { text, days } = t;
+  sheet('Edit reminder', ({ close }) => {
+    const button = h('button.btn', { onclick: () => { const now = store.todo(id); if (!now || save({ todos: [{ ...now, text: text.trim(), days }] })) close(); } }, 'Save');
+    const check = () => { button.disabled = !text.trim() || !days.length; };
+    return [
+      h('input.input', { value: text, 'aria-label': 'Reminder', maxlength: 80, autocapitalize: 'sentences', autocomplete: 'off', oninput: (e) => { text = e.target.value; check(); } }),
+      dayPicker(days, (d) => { days = d; check(); }),
+      h('div.stack', null, button, h('button.btn.bad', { onclick: () => { const keep = store.todo(id); store.remove('todos', [id]); close(); if (keep) toast('Reminder deleted', 'Undo', () => save({ todos: [keep] })); } }, 'Delete reminder')),
+    ];
+  });
+}
+function remindersScreen() {
+  const today = todayTodos(), other = store.todos().filter((t) => !today.includes(t));
+  const ready = notify.isOn() && cloud.isConnected() && notify.getStatus().job !== false;
+  return [
+    h('h1', null, 'Reminders'),
+    h('p.soft', null, ready ? 'These come in your daily notification, around 9 AM, on the days you pick.' : 'Pick the days for each one. To get them in a daily notification, finish setting up notifications.'),
+    !ready && h('button.link', { onclick: () => go('#/settings') }, 'Set up notifications'),
+    todoBox(),
+    today.length > 0 && [h('h2', null, 'Today'), h('div.list', null, today.map((t) => todoRow(t)))],
+    other.length > 0 && [h('h2', null, 'Other days'), h('div.list', null, other.map((t) => todoRow(t, { check: false })))],
+  ];
+}
+
 // ---------- screens ----------
 let showAllNotes = false;
 function homeScreen() {
+  const todos = todayTodos();
   const now = todayISO(), open = openFollowUps().filter((x) => x.item.personIds.some(store.person));
   const due = open.filter((x) => x.item.followUp.due <= now), next = open.filter((x) => x.item.followUp.due > now).slice(0, 5);
   const loose = store.notes().filter((n) => n.items.some((i) => !i.personIds.some(store.person)));
@@ -263,6 +331,7 @@ function homeScreen() {
   const recent = store.notes().filter((n) => !loose.includes(n)), shown = recent.slice(0, showAllNotes ? 300 : 8);
   return [
     h('h1', null, 'Oh Right!'), jotBox(),
+    todos.length > 0 && [h('h2', null, 'To do today'), h('div.list', null, todos.map((t) => todoRow(t, { days: false })))],
     loose.length > 0 && [h('h2', null, 'Needs a person'), h('div.list', null, loose.map(noteCard))],
     due.length > 0 && [h('h2', null, 'Ask about'), h('div.list.ask', null, due.map((x) => askRow(x)))],
     bdays.length > 0 && [h('h2', null, 'Birthdays'), h('div.list', null, bdays.map((b) => h('button', { onclick: () => go(`#/person/${b.p.id}`) }, face(b.p), h('span.grow', null, b.p.name, b.turning ? h('span.soft', null, ` turns ${b.turning}`) : ''), h('span.soft', null, niceDate(b.date)))))],
@@ -429,12 +498,12 @@ function syncPanel() {
 function notifyPanel() {
   const s = notify.getStatus(), error = s.error && h('p.error', { role: 'status' }, s.error);
   if (!notify.supported()) return [h('p.soft', null, 'On iPhone, notifications only work from the Home Screen icon, on iOS 16.4 or later. In Safari, tap Share, then Add to Home Screen, and open it from there.')];
-  if (!cloud.isConnected()) return [h('p.soft', null, 'Get a notification in the morning when a follow-up is due. Connect GitHub sync above first.')];
+  if (!cloud.isConnected()) return [h('p.soft', null, 'Get a morning notification with due follow-ups and your reminders for the day. Connect GitHub sync above first.')];
   if (notify.blocked()) return [h('p.error', null, 'Notifications are blocked. On iPhone, open Settings > Notifications > Oh Right! and allow them, then come back.')];
-  if (!notify.isOn()) return [h('p.soft', null, 'Get a notification in the morning when a follow-up is due. Names and notes can show on your lock screen.'), error,
+  if (!notify.isOn()) return [h('p.soft', null, 'Get a morning notification with due follow-ups and your reminders for the day. Names, notes and reminders can show on your lock screen.'), error,
     h('div.stack', null, h('button.btn', { disabled: s.busy, onclick: async () => { if (await notify.turnOn()) toast('Notifications are on'); } }, s.busy ? 'Setting up' : 'Turn on notifications'))];
   return [
-    h('p.soft', { role: 'status' }, s.job === false ? 'This phone is ready. One step left: add the daily job to your private repo. Open GitHub, then tap Commit changes.' : 'On. You hear about each follow-up once, around 9 AM.'), error,
+    h('p.soft', { role: 'status' }, s.job === false ? 'This phone is ready. One step left: add the daily job to your private repo. Open GitHub, then tap Commit changes.' : 'On, around 9 AM. You hear about each follow-up once, and your reminders on the days you picked.'), error,
     h('div.stack', null,
       s.job === false && h('button.btn', { disabled: s.busy, onclick: openJob }, 'Add the daily job on GitHub'),
       s.job === false && h('button.btn.quiet', { onclick: async () => { try { await navigator.clipboard.writeText(notify.jobFile()); toast('Copied'); } catch { toast("Couldn't copy."); } } }, 'Copy the job file instead'),
@@ -474,10 +543,10 @@ function render() {
   const route = location.hash || '#/';
   const y = route === lastRoute ? scrollY : 0;
   const id = /^#\/person\/(.+)$/.exec(route)?.[1];
-  const view = id ? personScreen(id) : route === '#/people' ? peopleScreen() : route === '#/settings' ? settingsScreen() : homeScreen();
+  const view = id ? personScreen(id) : route === '#/people' ? peopleScreen() : route === '#/reminders' ? remindersScreen() : route === '#/settings' ? settingsScreen() : homeScreen();
   $('#view').replaceChildren(...view.flat(9).filter(Boolean));
-  const tab = id || route === '#/people' ? '#/people' : route === '#/settings' ? route : '#/';
-  $('#tabs').replaceChildren(...[['#/', 'Jot'], ['#/people', 'People'], ['#/settings', 'Settings']].map(([k, v]) => h('button', { 'aria-current': k === tab && 'page', onclick: () => go(k) }, v)));
+  const tab = id || route === '#/people' ? '#/people' : route === '#/settings' || route === '#/reminders' ? route : '#/';
+  $('#tabs').replaceChildren(...[['#/', 'Jot'], ['#/people', 'People'], ['#/reminders', 'Reminders'], ['#/settings', 'Settings']].map(([k, v]) => h('button', { 'aria-current': k === tab && 'page', onclick: () => go(k) }, v)));
   scrollTo(0, y);
   lastRoute = route;
 }

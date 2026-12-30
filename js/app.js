@@ -1,5 +1,6 @@
 import * as store from './store.js';
 import * as cloud from './sync.js';
+import * as notify from './notify.js';
 import { parseNote, buildIndex, shortText, dueFor, KINDS } from './parse.js';
 import { toISO, fromISO, addDays, nextBirthday } from './dates.js';
 import { parseVCards, matchContacts } from './vcard.js';
@@ -419,11 +420,29 @@ const form = { repo: '', token: '' };
 function syncPanel() {
   const cfg = store.syncSettings(), s = cloud.getStatus();
   const line = h(`p${s.state === 'error' ? '.error' : '.soft'}`, { role: 'status' }, { off: 'Notes are only on this device until you connect.', idle: 'Connected.', busy: 'Syncing', ok: 'Up to date.', error: s.message }[s.state]);
-  if (cfg) return [h('p', null, cfg.repo), line, h('div.stack', null, h('button.btn', { disabled: s.state === 'busy', onclick: () => cloud.sync() }, 'Sync now'), h('button.btn.quiet', { onclick: () => { form.repo = cfg.repo; cloud.disconnect(); } }, 'Disconnect this device'))];
+  if (cfg) return [h('p', null, cfg.repo), line, h('div.stack', null, h('button.btn', { disabled: s.state === 'busy', onclick: () => cloud.sync() }, 'Sync now'), h('button.btn.quiet', { onclick: async () => { form.repo = cfg.repo; if (notify.isOn() && !(await notify.turnOff())) { toast(notify.getStatus().error || 'Still busy. Try again in a moment.'); return; } cloud.disconnect(); } }, 'Disconnect this device'))];
   return [line,
     h('label.field', null, h('span', null, 'Private repo'), h('input.input', { value: form.repo, placeholder: 'yourname/oh-right-data', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', autocomplete: 'off', oninput: (e) => { form.repo = e.target.value; } })),
     h('label.field', null, h('span', null, 'Access key'), h('input.input', { type: 'password', value: form.token, placeholder: 'github_pat_…', autocomplete: 'off', oninput: (e) => { form.token = e.target.value; } })),
     h('div.stack', null, h('button.btn', { disabled: s.state === 'busy', onclick: async () => { document.activeElement?.blur(); if (await cloud.connect(form.repo, form.token)) { form.token = ''; toast('Connected and synced'); } render(); } }, 'Connect'))];
+}
+function notifyPanel() {
+  const s = notify.getStatus(), error = s.error && h('p.error', { role: 'status' }, s.error);
+  if (!notify.supported()) return [h('p.soft', null, 'On iPhone, notifications only work from the Home Screen icon, on iOS 16.4 or later. In Safari, tap Share, then Add to Home Screen, and open it from there.')];
+  if (!cloud.isConnected()) return [h('p.soft', null, 'Get a notification in the morning when a follow-up is due. Connect GitHub sync above first.')];
+  if (notify.blocked()) return [h('p.error', null, 'Notifications are blocked. On iPhone, open Settings > Notifications > Oh Right! and allow them, then come back.')];
+  if (!notify.isOn()) return [h('p.soft', null, 'Get a notification in the morning when a follow-up is due. Names and notes can show on your lock screen.'), error,
+    h('div.stack', null, h('button.btn', { disabled: s.busy, onclick: async () => { if (await notify.turnOn()) toast('Notifications are on'); } }, s.busy ? 'Setting up' : 'Turn on notifications'))];
+  return [
+    h('p.soft', { role: 'status' }, s.job === false ? 'This phone is ready. One step left: add the daily job to your private repo. Open GitHub, then tap Commit changes.' : 'On. You hear about each follow-up once, around 9 AM.'), error,
+    h('div.stack', null,
+      s.job === false && h('button.btn', { disabled: s.busy, onclick: openJob }, 'Add the daily job on GitHub'),
+      s.job === false && h('button.btn.quiet', { onclick: async () => { try { await navigator.clipboard.writeText(notify.jobFile()); toast('Copied'); } catch { toast("Couldn't copy."); } } }, 'Copy the job file instead'),
+      s.job === false && h('button.btn.quiet', { disabled: s.busy, onclick: () => notify.check() }, "I've added it"),
+      h('button.btn.quiet', { disabled: s.busy, onclick: () => notify.turnOff() }, 'Turn off on this device'))];
+}
+async function openJob() {
+  try { const url = await notify.jobLink(); h('a', { href: url, target: '_blank', rel: 'noopener' }).click(); } catch (e) { toast(e.message); }
 }
 function settingsScreen() {
   return [
@@ -432,6 +451,7 @@ function settingsScreen() {
     h('p.soft', null, 'In Contacts, tap Lists, press and hold a list, then tap Export and save it to Files. Then choose that file here.'),
     h('div.stack', null, h('button.btn', { onclick: () => chooseFile('.vcf,text/vcard,text/x-vcard', importContacts) }, 'Choose contacts file')),
     h('h2', null, 'GitHub sync'), h('div', { id: 'sync' }, syncPanel()),
+    h('h2', null, 'Notifications'), h('div', { id: 'notify' }, notifyPanel()),
     h('h2', null, 'Backup file'),
     h('p.soft', null, 'A copy of everything, for moving to another device without GitHub. Restoring adds to what is here.'),
     h('div.stack', null,
@@ -468,10 +488,12 @@ const refresh = () => { if (typing() || $('dialog')) stale = true; else { stale 
 addEventListener('focusout', () => setTimeout(() => { if (stale) refresh(); }, 400));
 addEventListener('hashchange', render);
 store.onChange(() => { index = null; refresh(); });
-cloud.onStatus(() => { const box = $('#sync'); if (box && !typing()) box.replaceChildren(...syncPanel()); });
+const redraw = (id, panel) => { const box = $(id); if (box && !typing()) box.replaceChildren(...panel().flat(9).filter(Boolean)); };
+cloud.onStatus(() => { redraw('#sync', syncPanel); redraw('#notify', notifyPanel); });
+notify.onStatus(() => redraw('#notify', notifyPanel));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); // new day, new due dates
 
 render();
 cloud.sync();
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => notify.check()).catch(() => {});

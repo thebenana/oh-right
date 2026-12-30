@@ -13,7 +13,7 @@ const set = (state, message = '') => { status = { state, message }; for (const f
 const encode = (s) => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(o); };
 const decode = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
 
-class SyncError extends Error {}
+export class SyncError extends Error {}
 async function call(cfg, path, options = {}) {
   let res;
   try {
@@ -35,6 +35,7 @@ async function checkRepo(cfg) {
   if (!res.ok) throw new SyncError(`GitHub answered with an error (${res.status}). Try again later.`);
   const repo = await res.json();
   if (repo.private !== true) throw new SyncError(`${cfg.repo} is public, so anyone could read your notes. Make it private, then connect again.`);
+  return repo;
 }
 
 async function pull(cfg) {
@@ -69,6 +70,40 @@ async function once(cfg) {
     await new Promise((r) => setTimeout(r, 300 * (attempt + 1))); // another device saved first: pull and merge again
   }
   throw new SyncError('Another device kept saving at the same time. Try again in a moment.');
+}
+
+// ---------- other files in the data repo (notifications) ----------
+export const isConnected = () => !!store.syncSettings();
+function settings() {
+  const cfg = store.syncSettings();
+  if (!cfg) throw new SyncError('Connect GitHub sync first.');
+  return cfg;
+}
+export async function repoInfo() { const cfg = settings(); return { repo: cfg.repo, branch: (await checkRepo(cfg)).default_branch || 'main' }; }
+export async function fileExists(path) {
+  const res = await call(settings(), `/contents/${path}`);
+  if (!res.ok && res.status !== 404) throw new SyncError(`GitHub answered with an error (${res.status}). Try again later.`);
+  return res.ok;
+}
+/** Changes a small JSON file. change(current or null) returns the new contents, or null to leave it alone. */
+export async function editFile(path, change) {
+  const cfg = settings();
+  await checkRepo(cfg);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await call(cfg, `/contents/${path}`);
+    if (!res.ok && res.status !== 404) throw new SyncError(`GitHub answered with an error (${res.status}). Try again later.`);
+    const file = res.ok ? await res.json() : null;
+    let was = null;
+    if (file) try { was = JSON.parse(decode(file.content)); } catch { throw new SyncError(`${path} in ${cfg.repo} can't be read, so nothing was changed.`); }
+    const next = await change(was);
+    if (!next) return;
+    const put = await call(cfg, `/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message: 'Update notification settings', content: encode(JSON.stringify(next, null, 1)), ...(file && { sha: file.sha }) }) });
+    if (put.ok) return;
+    if (put.status === 404) throw new SyncError('The access key can’t write to this repo. Give it "Contents: Read and write".');
+    if (put.status !== 409 && put.status !== 422) throw new SyncError(`GitHub answered with an error (${put.status}). Try again later.`);
+    await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+  }
+  throw new SyncError('GitHub was busy saving something else. Try again in a moment.');
 }
 
 export function sync() {

@@ -6,3 +6,5 @@ node_modules/
 data.json
 oh-right-backup*.json
 people-keeper-backup*.json
+push.json
+sent.json

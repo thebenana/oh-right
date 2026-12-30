@@ -33,6 +33,14 @@ Open that address in Safari, tap **Share**, then **Add to Home Screen**. From th
 ### 4. Import contacts
 In Contacts, tap **Lists**, press and hold a list, tap **Export**, and save it to Files. In the app, open **Settings > Choose contacts file**. Only names, nicknames, birthdays and work are kept.
 
+### 5. Turn on notifications (optional)
+You get one notification on mornings when a follow-up comes due, around 9 AM. It's free: a small daily job in your private repo sends it.
+1. Open the app **from its Home Screen icon**, go to **Settings > Notifications**, tap **Turn on notifications**, then **Allow**.
+2. Tap **Add the daily job on GitHub**. The file is already filled in, so just tap **Commit changes**. If GitHub opens an empty file, use **Copy the job file instead**, name the file `.github/workflows/notify.yml`, and paste.
+3. To send yourself a test, open the private repo on GitHub, then **Actions > Follow-up notifications > Run workflow**.
+
+To change the time, edit the two `cron` lines in that file. `47 8` means 8:47.
+
 ## Tips
 - Start a note with `!` to force a follow-up.
 - A follow-up comes back the day after its date, or after two weeks if there is no date.
@@ -46,9 +54,14 @@ In Contacts, tap **Lists**, press and hold a list, tap **Export**, and save it t
 - Deleted notes stay in the private repo's history.
 - If the same note is edited on two devices before they sync, the newer edit wins.
 
+- Notifications can show names and notes on your lock screen. To hide them, open iPhone **Settings > Notifications > Oh Right! > Show Previews**.
+- The daily job can run late, and only knows about notes that have synced.
+- If notifications stop, open the app. It repairs the connection by itself. GitHub emails you when the job fails.
+- `push.json` and `sent.json` in the private repo belong to notifications. `push.json` holds a key, so keep it private.
+
 ## Working on the code
 ```
 npm start   # http://localhost:8080
 npm test    # needs Node 20 or later
 ```
-`js/parse.js` holds the sorting rules and `js/dates.js` reads dates. Change `VERSION` in `sw.js` whenever you change a file, or phones will keep the old copy.
+`js/parse.js` holds the sorting rules and `js/dates.js` reads dates. `notify/` is what the daily job runs, straight from `main`. Change `VERSION` in `sw.js` whenever you change a file, or phones will keep the old copy.

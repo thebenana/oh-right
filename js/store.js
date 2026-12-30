@@ -1,5 +1,8 @@
 // Everything lives in localStorage on this device. Writes are immediate, so closing the app never loses a note.
 // The key names predate the app's current name. Changing them would hide notes already saved.
+import { isValid } from './valid.js';
+export { isValid };
+
 const DATA = 'people-keeper:data', SETTINGS = 'people-keeper:sync';
 const EMPTY = () => ({ version: 1, people: {}, notes: {} });
 
@@ -37,13 +40,6 @@ export const people = () => Object.values(state.people).filter((p) => !p.deleted
 export const notes = () => Object.values(state.notes).filter((n) => !n.deleted).sort((a, b) => b.createdAt - a.createdAt);
 export const person = (id) => { const p = state.people[id]; return p && !p.deleted ? p : null; };
 export const note = (id) => { const n = state.notes[id]; return n && !n.deleted ? n : null; };
-
-const isTable = (t) => t && typeof t === 'object' && !Array.isArray(t);
-export function isValid(d) {
-  return isTable(d) && isTable(d.people) && isTable(d.notes)
-    && Object.values(d.people).every((p) => p && p.id && (p.deleted || typeof p.name === 'string'))
-    && Object.values(d.notes).every((n) => n && n.id && (n.deleted || (typeof n.text === 'string' && Array.isArray(n.items))));
-}
 
 /** Combines two copies record by record. The newer edit wins. */
 export function merge(a, b) {

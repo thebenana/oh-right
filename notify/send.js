@@ -36,6 +36,8 @@ export async function main({ repo, token, test = false, now = new Date(), log = 
     log('Notifications are off. Nothing to do.');
     return;
   }
+  // GitHub can start its backup run many hours late. Don't buzz anyone at night, or with tomorrow's todos just after midnight.
+  if (!test && (now.getHours() < 7 || now.getHours() >= 21)) { log('Started outside 7 AM to 9 PM. Nothing sent.'); return; }
   let open = [], fresh = [];
   let note = { title: 'Oh Right!', body: 'Notifications are working.' };
   if (!test) {

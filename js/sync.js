@@ -80,10 +80,11 @@ function settings() {
   return cfg;
 }
 export async function repoInfo() { const cfg = settings(); return { repo: cfg.repo, branch: (await checkRepo(cfg)).default_branch || 'main' }; }
-export async function fileExists(path) {
+/** A small file's text, or null if it isn't there. */
+export async function readText(path) {
   const res = await call(settings(), `/contents/${path}`);
   if (!res.ok && res.status !== 404) throw new SyncError(`GitHub answered with an error (${res.status}). Try again later.`);
-  return res.ok;
+  return res.ok ? decode((await res.json()).content) : null;
 }
 /** Changes a small JSON file. change(current or null) returns the new contents, or null to leave it alone. */
 export async function editFile(path, change) {

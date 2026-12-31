@@ -134,3 +134,20 @@ test('one notification a day covers both, and the next day sends todos again', a
   await run({ now: new Date(2026, 4, 5, 9) });
   assert.deepEqual(w.got[2].notification, { title: 'To do today', body: 'Do stretch\nDo work', navigate: 'https://me.example/app/' });
 });
+
+test('late backup runs stay quiet at night', async () => {
+  for (const hour of [1, 6, 21]) {
+    const w = world({ 'data.json': data() });
+    await run({ now: new Date(2026, 4, 2, hour) });
+    assert.equal(w.got.length, 0);
+    assert.equal(w.files['sent.json'], undefined);
+    await run({ test: true, now: new Date(2026, 4, 2, hour) });
+    assert.equal(w.got.length, 1);
+  }
+});
+test('knows an old job file from a new one', async () => {
+  const { jobFile, jobState } = await import('../js/notify.js');
+  assert.equal(jobState(null), 'missing');
+  assert.equal(jobState("SEND_TEST: ${{ github.event_name == 'workflow_dispatch' }}"), 'old');
+  assert.equal(jobState(jobFile('America/Denver')), 'ok');
+});

@@ -34,12 +34,23 @@ Open that address in Safari, tap **Share**, then **Add to Home Screen**. From th
 In Contacts, tap **Lists**, press and hold a list, tap **Export**, and save it to Files. In the app, open **Settings > Choose contacts file**. Only names, nicknames, birthdays and work are kept.
 
 ### 5. Turn on notifications (optional)
-You get one notification a day, around 9 AM, with follow-ups that just came due and your reminders for that day. Days with neither stay quiet. It's free: a small daily job in your private repo sends it.
+You get one notification each morning, with follow-ups that just came due and your reminders for that day. Days with neither stay quiet. It's free: a small daily job in your private repo sends it.
 1. Open the app **from its Home Screen icon**, go to **Settings > Notifications**, tap **Turn on notifications**, then **Allow**.
 2. Tap **Add the daily job on GitHub**. The file is already filled in, so just tap **Commit changes**. If GitHub opens an empty file, use **Copy the job file instead**, name the file `.github/workflows/notify.yml`, and paste.
 3. To send yourself a test, open the private repo on GitHub, then **Actions > Follow-up notifications > Run workflow**.
 
-To change the time, edit the two `cron` lines in that file. `47 8` means 8:47.
+### 6. Set the timer
+GitHub's own schedule can start the job many hours late, so it's only the backup. A free timer at [cron-job.org](https://cron-job.org) starts it on time. The timer's key can start jobs in the private repo, but can't open your notes.
+1. On GitHub, [make a second fine-grained key](https://github.com/settings/personal-access-tokens/new). Under **Only select repositories**, pick only `oh-right-data`. Under **Permissions**, set **Actions** to **Read and write**, and add nothing else. Don't reuse the app's key.
+2. At cron-job.org, make a free account and create a cronjob:
+   - **URL:** `https://api.github.com/repos/YOURNAME/oh-right-data/actions/workflows/notify.yml/dispatches`
+   - **Schedule:** every day at 9:00, with your own time zone
+   - **Request method:** POST
+   - **Headers:** `Authorization` = `Bearer ` followed by the key, `Accept` = `application/vnd.github+json`, and `Content-Type` = `application/json`
+   - **Request body:** `{"ref":"main","inputs":{"daily":"true"}}`
+3. Turn on its option to notify you when a run fails, and use its test run. A new run should show under **Actions** in the private repo within a minute.
+
+Change the time at cron-job.org. Nothing is sent between 9 PM and 7 AM. When the key expires, make a new one and replace it there.
 
 ## Tips
 - Start a note with `!` to force a follow-up.
@@ -58,8 +69,8 @@ Add things like stretching or taking meds under **Reminders**, and pick the days
 - If the same note is edited on two devices before they sync, the newer edit wins.
 
 - Notifications can show names, notes and reminders on your lock screen. To hide them, open iPhone **Settings > Notifications > Oh Right! > Show Previews**.
-- The daily job can run late, and only knows about notes and reminders that have synced.
-- If notifications stop, open the app. It repairs the connection by itself. GitHub emails you when the job fails.
+- The daily job only knows about notes and reminders that have synced.
+- If notifications stop, open the app. It repairs the connection by itself. GitHub emails you when the job fails. Don't rely on this alone for medication you can't miss.
 - `push.json` and `sent.json` in the private repo belong to notifications. `push.json` holds a key, so keep it private.
 
 ## Working on the code

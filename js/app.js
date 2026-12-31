@@ -310,7 +310,7 @@ function openTodo(id) {
 }
 function remindersScreen() {
   const today = todayTodos(), other = store.todos().filter((t) => !today.includes(t));
-  const ready = notify.isOn() && cloud.isConnected() && notify.getStatus().job !== false;
+  const ready = notify.isOn() && cloud.isConnected() && notify.getStatus().job !== 'missing';
   return [
     h('h1', null, 'Reminders'),
     h('p.soft', null, ready ? 'These come in your daily notification, around 9 AM, on the days you pick.' : 'Pick the days for each one. To get them in a daily notification, finish setting up notifications.'),
@@ -503,12 +503,18 @@ function notifyPanel() {
   if (notify.blocked()) return [h('p.error', null, 'Notifications are blocked. On iPhone, open Settings > Notifications > Oh Right! and allow them, then come back.')];
   if (!notify.isOn()) return [h('p.soft', null, 'Get a morning notification with due follow-ups and your reminders for the day. Names, notes and reminders can show on your lock screen.'), error,
     h('div.stack', null, h('button.btn', { disabled: s.busy, onclick: async () => { if (await notify.turnOn()) toast('Notifications are on'); } }, s.busy ? 'Setting up' : 'Turn on notifications'))];
+  const todo = s.job === 'missing' || s.job === 'old', old = s.job === 'old';
+  const copy = async () => { try { await navigator.clipboard.writeText(notify.jobFile()); toast('Copied'); } catch { toast("Couldn't copy."); } };
   return [
-    h('p.soft', { role: 'status' }, s.job === false ? 'This phone is ready. One step left: add the daily job to your private repo. Open GitHub, then tap Commit changes.' : 'On, around 9 AM. You hear about each follow-up once, and your reminders on the days you picked.'), error,
+    h('p.soft', { role: 'status' }, old ? 'On, but alerts can come hours late. To fix that, copy the new job file, open the old one on GitHub, replace everything in it, and tap Commit changes. Then set up the timer in the setup guide.'
+      : todo ? 'This phone is ready. Add the daily job to your private repo: open GitHub, then tap Commit changes. Then set up the timer in the setup guide.'
+        : 'On, each morning. You hear about each follow-up once, and your reminders on the days you picked.'), error,
     h('div.stack', null,
-      s.job === false && h('button.btn', { disabled: s.busy, onclick: openJob }, 'Add the daily job on GitHub'),
-      s.job === false && h('button.btn.quiet', { onclick: async () => { try { await navigator.clipboard.writeText(notify.jobFile()); toast('Copied'); } catch { toast("Couldn't copy."); } } }, 'Copy the job file instead'),
-      s.job === false && h('button.btn.quiet', { disabled: s.busy, onclick: () => notify.check() }, "I've added it"),
+      old && h('button.btn', { onclick: copy }, 'Copy the new job file'),
+      todo && h('button.btn', { disabled: s.busy, onclick: openJob }, old ? 'Open the old file on GitHub' : 'Add the daily job on GitHub'),
+      todo && !old && h('button.btn.quiet', { onclick: copy }, 'Copy the job file instead'),
+      todo && h('button.btn.quiet', { disabled: s.busy, onclick: () => notify.check() }, old ? "I've replaced it" : "I've added it"),
+      h('a.btn.quiet', { href: 'https://github.com/thebenana/oh-right#6-set-the-timer', target: '_blank', rel: 'noopener' }, 'Timer setup guide'),
       h('button.btn.quiet', { disabled: s.busy, onclick: () => notify.turnOff() }, 'Turn off on this device'))];
 }
 async function openJob() {

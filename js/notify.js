@@ -5,7 +5,7 @@ import { readJSON } from './store.js';
 
 const LOCAL = 'oh-right:notify', FILE = 'push.json', JOB = '.github/workflows/notify.yml';
 const CODE_REPO = 'https://github.com/thebenana/oh-right';
-let status = { busy: false, error: '', job: null }; // job: is the daily job set up? null means not checked yet
+let status = { busy: false, error: '', job: null }; // job: 'missing', 'old' or 'ok'. null means not checked yet
 const listeners = new Set();
 export const onStatus = (fn) => listeners.add(fn);
 export const getStatus = () => status;
@@ -57,7 +57,9 @@ async function run(work) {
     return false;
   } finally { set({ busy: false }); }
 }
-const checkJob = async () => set({ job: await cloud.fileExists(JOB) });
+/** Files from before the timer can't tell its start from a test. */
+export const jobState = (text) => (text === null ? 'missing' : /inputs\.daily/.test(text) ? 'ok' : 'old');
+const checkJob = async () => set({ job: jobState(await cloud.readText(JOB)) });
 
 /** Call straight from a tap: iPhones only ask for permission then. */
 export async function turnOn() {
@@ -93,12 +95,15 @@ export function check() {
 export function jobFile(zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   return `name: Follow-up notifications
 on:
-  schedule:
-    - cron: '47 8 * * *' # 8:47 AM
+  workflow_dispatch: # your timer starts it with "daily" on. The "Run workflow" button sends a test
+    inputs:
+      daily:
+        description: Send today's real notification instead of a test
+        type: boolean
+        default: false
+  schedule: # backup only. GitHub can start this hours late, and it sends only what hasn't been sent
+    - cron: '17 9 * * *'
       timezone: '${zone}'
-    - cron: '17 10 * * *' # backup, sends only what hasn't been sent
-      timezone: '${zone}'
-  workflow_dispatch: # the "Run workflow" button sends a test
 permissions:
   contents: write # to remember what was sent
 concurrency: notify
@@ -112,10 +117,11 @@ jobs:
         env:
           TZ: '${zone}'
           GITHUB_TOKEN: \${{ github.token }}
-          SEND_TEST: \${{ github.event_name == 'workflow_dispatch' }}
+          SEND_TEST: \${{ github.event_name == 'workflow_dispatch' && !inputs.daily }}
 `;
 }
 export async function jobLink() {
   const { repo, branch } = await cloud.repoInfo();
+  if (status.job === 'old') return `https://github.com/${repo}/edit/${encodeURIComponent(branch)}/${JOB}`;
   return `https://github.com/${repo}/new/${encodeURIComponent(branch)}?filename=${encodeURIComponent(JOB)}&value=${encodeURIComponent(jobFile())}`;
 }
